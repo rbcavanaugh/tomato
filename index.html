@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Timer">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<title>Interval Timer</title>
+<style>
+  :root{
+    --bg:#14161b;
+    --surface:#1c1f26;
+    --text:#f2eee6;
+    --text-muted:#7d8290;
+    --track:#262a33;
+    --amrap:#e2543b;
+    --emom:#4fd1c5;
+    --accent:var(--amrap);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:100vh;
+    min-height:100dvh;
+    overscroll-behavior:none;
+    user-select:none;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .app{
+    width:100%;
+    max-width:420px;
+    padding:24px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:22px;
+  }
+
+  /* mode toggle */
+  .mode-toggle{
+    display:flex;
+    background:var(--surface);
+    border-radius:999px;
+    padding:4px;
+    gap:4px;
+  }
+  .mode-btn{
+    border:none;
+    background:transparent;
+    color:var(--text-muted);
+    font-size:14px;
+    font-weight:700;
+    letter-spacing:0.06em;
+    padding:10px 22px;
+    border-radius:999px;
+    cursor:pointer;
+    transition:background .15s, color .15s;
+  }
+  .mode-btn.active{ background:var(--accent); color:#14161b; }
+  .mode-toggle.locked .mode-btn{ opacity:.5; pointer-events:none; }
+
+  /* stage / ring */
+  .stage{ position:relative; width:min(78vw,300px); height:min(78vw,300px); }
+  .ring{ width:100%; height:100%; transform:rotate(-90deg); }
+  .ring-track{ fill:none; stroke:var(--track); stroke-width:10; }
+  .ring-progress{
+    fill:none; stroke:var(--accent); stroke-width:10; stroke-linecap:round;
+    transition:stroke-dashoffset .2s linear, stroke .2s;
+  }
+  .readout{
+    position:absolute; inset:0;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:6px;
+  }
+  .time{
+    font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    font-variant-numeric:tabular-nums;
+    font-size:clamp(52px,16vw,72px);
+    font-weight:700;
+    letter-spacing:-0.02em;
+    line-height:1;
+  }
+  .time.urgent{ color:var(--accent); animation:pulse 1s ease-in-out infinite; }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:.45;} }
+  .sub{ font-size:13px; font-weight:700; letter-spacing:.1em; color:var(--text-muted); text-transform:uppercase; }
+
+  /* dots */
+  .dots{ display:flex; flex-wrap:wrap; justify-content:center; gap:7px; max-width:280px; min-height:9px; }
+  .dot{ width:9px; height:9px; border-radius:50%; background:var(--track); transition:background .15s; }
+  .dot.done{ background:var(--accent); }
+  .dot.current{ background:var(--text); }
+
+  /* settings */
+  .settings{ display:flex; gap:28px; min-height:64px; align-items:center; }
+  .settings.locked{ opacity:.35; pointer-events:none; }
+  .setting-group{ display:flex; gap:28px; }
+  .setting-group.hidden{ display:none; }
+  .setting{ display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .setting label{ font-size:11px; font-weight:700; letter-spacing:.08em; color:var(--text-muted); text-transform:uppercase; }
+  .stepper{ display:flex; align-items:center; gap:14px; }
+  .stepper button{
+    width:34px; height:34px; border-radius:50%; border:none;
+    background:var(--surface); color:var(--text);
+    font-size:18px; font-weight:700; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .stepper span{ min-width:28px; text-align:center; font-size:18px; font-weight:700; font-variant-numeric:tabular-nums; }
+
+  /* controls */
+  .controls{ display:flex; gap:14px; width:100%; }
+  .btn{
+    flex:1; border:none; border-radius:16px; padding:18px 0;
+    font-size:16px; font-weight:700; letter-spacing:.03em;
+    cursor:pointer;
+  }
+  .btn.primary{ background:var(--accent); color:#14161b; }
+  .btn.secondary{ background:var(--surface); color:var(--text); }
+  .btn:active{ transform:scale(0.97); }
+  .btn:disabled{ opacity:.4; }
+
+  .hint{ font-size:12px; color:var(--text-muted); min-height:14px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="mode-toggle" id="mode-toggle">
+    <button class="mode-btn active" data-mode="amrap">AMRAP</button>
+    <button class="mode-btn" data-mode="emom">EMOM</button>
+  </div>
+
+  <div class="stage">
+    <svg class="ring" viewBox="0 0 300 300">
+      <circle class="ring-track" cx="150" cy="150" r="138"/>
+      <circle class="ring-progress" id="ring-progress" cx="150" cy="150" r="138"/>
+    </svg>
+    <div class="readout">
+      <div class="time" id="time">20:00</div>
+      <div class="sub" id="sub">AMRAP</div>
+    </div>
+  </div>
+
+  <div class="dots" id="dots"></div>
+
+  <div class="settings" id="settings">
+    <div class="setting-group" id="amrap-settings">
+      <div class="setting">
+        <label>Minutes</label>
+        <div class="stepper">
+          <button data-adjust="amrapMinutes" data-delta="-1">–</button>
+          <span id="amrapMinutes-val">20</span>
+          <button data-adjust="amrapMinutes" data-delta="1">+</button>
+        </div>
+      </div>
+    </div>
+    <div class="setting-group hidden" id="emom-settings">
+      <div class="setting">
+        <label>Min / round</label>
+        <div class="stepper">
+          <button data-adjust="emomInterval" data-delta="-1">–</button>
+          <span id="emomInterval-val">1</span>
+          <button data-adjust="emomInterval" data-delta="1">+</button>
+        </div>
+      </div>
+      <div class="setting">
+        <label>Rounds</label>
+        <div class="stepper">
+          <button data-adjust="emomRounds" data-delta="-1">–</button>
+          <span id="emomRounds-val">10</span>
+          <button data-adjust="emomRounds" data-delta="1">+</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn secondary" id="reset-btn">Reset</button>
+    <button class="btn primary" id="start-btn">Start</button>
+  </div>
+
+  <div class="hint" id="hint"></div>
+</div>
+
+<script>
+(function(){
+  // ---------- state ----------
+  const defaults = { amrapMinutes:20, emomInterval:1, emomRounds:10 };
+  let settings = Object.assign({}, defaults, JSON.parse(localStorage.getItem('timerSettings')||'{}'));
+  let mode = localStorage.getItem('timerMode') || 'amrap';
+
+  let runState = 'idle'; // idle | running | paused | finished
+  let startTime = 0, pausedAt = 0, totalPausedMs = 0;
+  let lastRoundIndex = -1;
+  let tickHandle = null;
+  let wakeLock = null;
+  let audioCtx = null;
+
+  // ---------- elements ----------
+  const timeEl = document.getElementById('time');
+  const subEl = document.getElementById('sub');
+  const dotsEl = document.getElementById('dots');
+  const ringProgress = document.getElementById('ring-progress');
+  const modeToggle = document.getElementById('mode-toggle');
+  const settingsEl = document.getElementById('settings');
+  const amrapSettings = document.getElementById('amrap-settings');
+  const emomSettings = document.getElementById('emom-settings');
+  const startBtn = document.getElementById('start-btn');
+  const resetBtn = document.getElementById('reset-btn');
+  const hintEl = document.getElementById('hint');
+
+  const CIRC = 2 * Math.PI * 138;
+  ringProgress.style.strokeDasharray = CIRC;
+
+  // ---------- helpers ----------
+  function fmt(ms){
+    const s = Math.max(0, Math.ceil(ms/1000));
+    const m = Math.floor(s/60);
+    const r = s%60;
+    return String(m).padStart(2,'0') + ':' + String(r).padStart(2,'0');
+  }
+
+  function saveSettings(){
+    localStorage.setItem('timerSettings', JSON.stringify(settings));
+    localStorage.setItem('timerMode', mode);
+  }
+
+  function applyModeColor(){
+    document.documentElement.style.setProperty('--accent', mode==='amrap' ? 'var(--amrap)' : 'var(--emom)');
+  }
+
+  function segmentMs(){
+    return mode==='amrap' ? settings.amrapMinutes*60000 : settings.emomInterval*60000;
+  }
+  function totalRounds(){
+    return mode==='amrap' ? 1 : settings.emomRounds;
+  }
+  function totalMs(){
+    return segmentMs() * totalRounds();
+  }
+
+  function renderDots(){
+    dotsEl.innerHTML = '';
+    if(mode !== 'emom'){ return; }
+    const n = settings.emomRounds;
+    const currentIdx = runState==='idle' ? -1 : lastRoundIndex;
+    for(let i=0;i<n;i++){
+      const d = document.createElement('div');
+      d.className = 'dot' + (i<currentIdx ? ' done' : '') + (i===currentIdx && runState==='running' ? ' current' : '');
+      dotsEl.appendChild(d);
+    }
+  }
+
+  function renderIdleDisplay(){
+    timeEl.classList.remove('urgent');
+    if(mode==='amrap'){
+      timeEl.textContent = fmt(settings.amrapMinutes*60000);
+      subEl.textContent = 'AMRAP';
+    } else {
+      timeEl.textContent = fmt(settings.emomInterval*60000);
+      subEl.textContent = 'Round 1 / ' + settings.emomRounds;
+    }
+    ringProgress.style.strokeDashoffset = CIRC;
+    renderDots();
+  }
+
+  function renderSettingValues(){
+    document.getElementById('amrapMinutes-val').textContent = settings.amrapMinutes;
+    document.getElementById('emomInterval-val').textContent = settings.emomInterval;
+    document.getElementById('emomRounds-val').textContent = settings.emomRounds;
+  }
+
+  function setModeUI(){
+    document.querySelectorAll('.mode-btn').forEach(b=>{
+      b.classList.toggle('active', b.dataset.mode===mode);
+    });
+    amrapSettings.classList.toggle('hidden', mode!=='amrap');
+    emomSettings.classList.toggle('hidden', mode!=='emom');
+    applyModeColor();
+    renderIdleDisplay();
+  }
+
+  // ---------- audio ----------
+  function getCtx(){
+    if(!audioCtx){ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }
+    if(audioCtx.state === 'suspended'){ audioCtx.resume(); }
+    return audioCtx;
+  }
+  function beep(freq, duration, delay, vol){
+    delay = delay||0; vol = vol==null?0.35:vol;
+    const ctx = getCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.value = vol;
+    osc.connect(gain); gain.connect(ctx.destination);
+    const t0 = ctx.currentTime + delay;
+    osc.start(t0);
+    osc.stop(t0 + duration/1000);
+  }
+  function playRoundBeep(){ beep(880, 160, 0, 0.35); }
+  function playFinishBeep(){
+    beep(660, 160, 0);
+    beep(880, 160, 0.2);
+    beep(1100, 320, 0.4);
+  }
+  if('vibrate' in navigator){ /* used on transitions below */ }
+
+  // ---------- wake lock ----------
+  async function acquireWakeLock(){
+    try{
+      wakeLock = await navigator.wakeLock.request('screen');
+    }catch(e){ wakeLock = null; }
+  }
+  function releaseWakeLock(){
+    if(wakeLock){ wakeLock.release().catch(()=>{}); wakeLock = null; }
+  }
+  document.addEventListener('visibilitychange', ()=>{
+    if(document.visibilityState==='visible' && runState==='running' && !wakeLock){
+      acquireWakeLock();
+    }
+  });
+
+  // ---------- timer engine ----------
+  function elapsedMs(){
+    const now = runState==='paused' ? pausedAt : Date.now();
+    return now - startTime - totalPausedMs;
+  }
+
+  function tick(){
+    const el = elapsedMs();
+    const total = totalMs();
+
+    if(el >= total){
+      finish();
+      return;
+    }
+
+    const segMs = segmentMs();
+    const roundIdx = Math.floor(el / segMs);
+    const remainInRound = segMs - (el % segMs);
+
+    if(roundIdx !== lastRoundIndex){
+      if(lastRoundIndex !== -1) { playRoundBeep(); if(navigator.vibrate) navigator.vibrate(80); }
+      lastRoundIndex = roundIdx;
+      renderDots();
+    }
+
+    timeEl.textContent = fmt(remainInRound);
+    timeEl.classList.toggle('urgent', remainInRound <= 3000);
+    subEl.textContent = mode==='amrap' ? 'AMRAP' : ('Round ' + (roundIdx+1) + ' / ' + totalRounds());
+
+    const frac = remainInRound / segMs;
+    ringProgress.style.strokeDashoffset = CIRC * (1 - frac);
+  }
+
+  function startTicking(){
+    if(tickHandle) clearInterval(tickHandle);
+    tickHandle = setInterval(tick, 200);
+    tick();
+  }
+  function stopTicking(){
+    if(tickHandle){ clearInterval(tickHandle); tickHandle = null; }
+  }
+
+  function finish(){
+    stopTicking();
+    releaseWakeLock();
+    runState = 'finished';
+    timeEl.textContent = '00:00';
+    timeEl.classList.remove('urgent');
+    subEl.textContent = 'Time!';
+    ringProgress.style.strokeDashoffset = 0;
+    playFinishBeep();
+    if(navigator.vibrate) navigator.vibrate([120,80,120,80,240]);
+    lastRoundIndex = totalRounds();
+    renderDots();
+    startBtn.textContent = 'Restart';
+    hintEl.textContent = 'Done — tap Reset to set up another';
+  }
+
+  function beginRun(){
+    getCtx(); // unlock audio on user gesture
+    runState = 'running';
+    startTime = Date.now();
+    totalPausedMs = 0;
+    lastRoundIndex = -1;
+    modeToggle.classList.add('locked');
+    settingsEl.classList.add('locked');
+    startBtn.textContent = 'Pause';
+    hintEl.textContent = '';
+    acquireWakeLock();
+    startTicking();
+  }
+
+  function pauseRun(){
+    runState = 'paused';
+    pausedAt = Date.now();
+    stopTicking();
+    releaseWakeLock();
+    startBtn.textContent = 'Resume';
+  }
+
+  function resumeRun(){
+    runState = 'running';
+    totalPausedMs += Date.now() - pausedAt;
+    startBtn.textContent = 'Pause';
+    acquireWakeLock();
+    startTicking();
+  }
+
+  function resetRun(){
+    stopTicking();
+    releaseWakeLock();
+    runState = 'idle';
+    startTime = 0; pausedAt = 0; totalPausedMs = 0; lastRoundIndex = -1;
+    modeToggle.classList.remove('locked');
+    settingsEl.classList.remove('locked');
+    startBtn.textContent = 'Start';
+    hintEl.textContent = '';
+    renderIdleDisplay();
+  }
+
+  // ---------- events ----------
+  modeToggle.addEventListener('click', (e)=>{
+    const btn = e.target.closest('.mode-btn');
+    if(!btn || runState!=='idle') return;
+    mode = btn.dataset.mode;
+    saveSettings();
+    setModeUI();
+  });
+
+  settingsEl.addEventListener('click', (e)=>{
+    const btn = e.target.closest('button[data-adjust]');
+    if(!btn || runState!=='idle') return;
+    const key = btn.dataset.adjust;
+    const delta = parseInt(btn.dataset.delta,10);
+    const min = key==='emomRounds' ? 1 : 1;
+    settings[key] = Math.max(min, Math.min(180, settings[key] + delta));
+    renderSettingValues();
+    saveSettings();
+    renderIdleDisplay();
+  });
+
+  startBtn.addEventListener('click', ()=>{
+    if(runState==='idle') beginRun();
+    else if(runState==='running') pauseRun();
+    else if(runState==='paused') resumeRun();
+    else if(runState==='finished') { resetRun(); beginRun(); }
+  });
+
+  resetBtn.addEventListener('click', resetRun);
+
+  window.addEventListener('beforeunload', releaseWakeLock);
+
+  // ---------- service worker ----------
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', ()=>{
+      navigator.serviceWorker.register('./service-worker.js').catch(()=>{});
+    });
+  }
+
+  // ---------- init ----------
+  renderSettingValues();
+  setModeUI();
+})();
+</script>
+</body>
+</html>
