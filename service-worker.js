@@ -1,4 +1,4 @@
-const CACHE = 'interval-timer-v7';
+const CACHE = 'interval-timer-v10';
 const ASSETS = [
   './',
   './index.html',
