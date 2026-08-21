@@ -102,9 +102,8 @@
 
   /* dots */
   .dots{ display:grid; justify-content:center; gap:7px; max-width:280px; min-height:9px; }
-  .dot{ width:9px; height:9px; border-radius:50%; background:var(--track); transition:background .15s; }
+  .dot{ width:9px; height:9px; border-radius:50%; background:#31353f; transition:background .15s; }
   .dot.done{ background:var(--accent-secondary); }
-  .dot.current{ background:var(--text); }
 
   /* settings */
   .settings{ display:flex; gap:28px; min-height:64px; align-items:center; }
@@ -569,7 +568,7 @@
     const currentIdx = runState==='idle' ? -1 : lastRoundIndex;
     for(let i=0;i<n;i++){
       const d = document.createElement('div');
-      d.className = 'dot' + (i<currentIdx ? ' done' : '') + (i===currentIdx && runState==='running' ? ' current' : '');
+      d.className = 'dot' + (i<=currentIdx ? ' done' : '');
       dotsEl.appendChild(d);
     }
   }
