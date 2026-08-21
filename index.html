@@ -99,6 +99,7 @@
   .time.urgent{ color:var(--accent); animation:pulse 1s ease-in-out infinite; }
   @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:.45;} }
   .sub{ font-size:13px; font-weight:700; letter-spacing:.1em; color:var(--text-muted); text-transform:uppercase; }
+  .sub:empty{ display:none; }
 
   /* dots */
   .dots{ display:grid; justify-content:center; gap:7px; max-width:280px; min-height:9px; }
@@ -576,7 +577,7 @@
     timeEl.classList.remove('urgent');
     if(mode==='amrap'){
       timeEl.textContent = fmt(settings.amrapMinutes*60000);
-      subEl.textContent = 'AMRAP';
+      subEl.textContent = '';
     } else {
       timeEl.textContent = fmt(settings.emomInterval*60000);
       subEl.textContent = 'Round 1 / ' + settings.emomRounds;
@@ -672,7 +673,7 @@
 
     timeEl.textContent = fmt(remainInRound);
     timeEl.classList.toggle('urgent', remainInRound <= 3000);
-    subEl.textContent = mode==='amrap' ? 'AMRAP' : ('Round ' + (roundIdx+1) + ' / ' + totalRounds());
+    subEl.textContent = mode==='amrap' ? '' : ('Round ' + (roundIdx+1) + ' / ' + totalRounds());
 
     const frac = remainInRound / segMs;
     ringProgress.style.strokeDashoffset = CIRC * (1 - frac);
