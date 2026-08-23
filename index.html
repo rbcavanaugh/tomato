@@ -79,7 +79,7 @@
     transition:stroke-dashoffset .2s linear, stroke .2s;
   }
   .ring-total{
-    fill:none; stroke:var(--accent-secondary); stroke-width:4; stroke-linecap:round;
+    fill:none; stroke:var(--accent-secondary); stroke-width:10; stroke-linecap:round;
     opacity:0; transition:stroke-dashoffset .2s linear, opacity .2s, stroke .2s;
   }
   .ring-total.visible{ opacity:.85; }
@@ -240,9 +240,9 @@
 
   <div class="stage">
     <svg class="ring" viewBox="0 0 300 300">
-      <circle class="ring-track" cx="150" cy="150" r="138"/>
-      <circle class="ring-progress" id="ring-progress" cx="150" cy="150" r="138"/>
-      <circle class="ring-total" id="ring-total" cx="150" cy="150" r="146"/>
+      <circle class="ring-track" cx="150" cy="150" r="132"/>
+      <circle class="ring-progress" id="ring-progress" cx="150" cy="150" r="132"/>
+      <circle class="ring-total" id="ring-total" cx="150" cy="150" r="145"/>
     </svg>
     <div class="readout">
       <div class="time" id="time">20:00</div>
@@ -356,8 +356,8 @@
   const confettiLayer = document.getElementById('confetti-layer');
   const finishDismiss = document.getElementById('finish-dismiss');
 
-  const CIRC = 2 * Math.PI * 138;
-  const CIRC_TOTAL = 2 * Math.PI * 146;
+  const CIRC = 2 * Math.PI * 132;
+  const CIRC_TOTAL = 2 * Math.PI * 145;
   ringProgress.style.strokeDasharray = CIRC;
   ringTotal.style.strokeDasharray = CIRC_TOTAL;
 
@@ -568,7 +568,7 @@
     const currentIdx = runState==='idle' ? -1 : lastRoundIndex;
     for(let i=0;i<n;i++){
       const d = document.createElement('div');
-      d.className = 'dot' + (i<=currentIdx ? ' done' : '');
+      d.className = 'dot' + (i<currentIdx ? ' done' : '');
       dotsEl.appendChild(d);
     }
   }
@@ -588,9 +588,15 @@
     renderDots();
   }
 
+  function formatIntervalVal(v){
+    if(v===0.5) return ':30';
+    if(v===0.75) return ':45';
+    return String(v);
+  }
+
   function renderSettingValues(){
     document.getElementById('amrapMinutes-val').textContent = settings.amrapMinutes;
-    document.getElementById('emomInterval-val').textContent = settings.emomInterval;
+    document.getElementById('emomInterval-val').textContent = formatIntervalVal(settings.emomInterval);
     document.getElementById('emomRounds-val').textContent = settings.emomRounds;
   }
 
@@ -764,8 +770,24 @@
     setModeUI();
   });
 
+  function adjustEmomInterval(current, delta){
+    if(delta > 0){
+      if(current === 0.5) return 0.75;
+      if(current === 0.75) return 1;
+      return Math.min(180, current + 1);
+    }
+    if(current === 1) return 0.75;
+    if(current === 0.75) return 0.5;
+    if(current === 0.5) return 0.5;
+    return Math.max(1, current - 1);
+  }
+
   function adjustSetting(key, delta){
-    settings[key] = Math.max(1, Math.min(180, settings[key] + delta));
+    if(key === 'emomInterval'){
+      settings[key] = adjustEmomInterval(settings[key], delta);
+    } else {
+      settings[key] = Math.max(1, Math.min(180, settings[key] + delta));
+    }
     renderSettingValues();
     saveSettings();
     renderIdleDisplay();
